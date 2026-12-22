@@ -1,4 +1,5 @@
 // Lander Zenoh router config for the multi-robot WiFi setup (lander + Leo rovers).
+// docker/docker_run.sh loads it on the lander (ROLE=lander).
 //
 // Derived from zenoh_config.json5 (kept unchanged next to this file). Differences:
 //   1. listen only on loopback + the robot network (192.168.88.92), not on every

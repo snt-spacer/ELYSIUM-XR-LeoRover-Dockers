@@ -8,14 +8,11 @@ import launch
 
 def generate_launch_description():
 
-    robot_namespace=""
-    if robot_namespace=="":
-        try:
-            robot_namespace = os.environ['ROS_NAMESPACE']
-        except:
-            print("Could not find robot namespace, defaulting to leo04")
-            robot_namespace = "leo04"
-    
+    # Namespace from ROS_NAMESPACE ('lander' or the rover's name), passed in by docker_run.sh
+    robot_namespace = os.environ.get('ROS_NAMESPACE', '').strip('/')
+    if not robot_namespace:
+        raise RuntimeError('ROS_NAMESPACE is not set: start the container with docker_run.sh')
+
     livox_main_launch_node = IncludeLaunchDescription(
             PythonLaunchDescriptionSource([os.path.join(
                 get_package_share_directory('livox_ros_driver2'), 'launch_ROS2'),

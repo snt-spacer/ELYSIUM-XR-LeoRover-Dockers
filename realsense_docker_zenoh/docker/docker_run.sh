@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 
+# Per-machine values (ROS_NAMESPACE, ROS_DOMAIN_ID, ROLE) from ../../.env or ~/.bashrc: see machine_env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../machine_env.sh" || exit 1
+echo "${MACHINE_SUMMARY}"
+
 if [ ${#} -lt 1 ]; then
     #echo "Usage: ${0} <docker image> <cmd (optional)>"
     #exit 1

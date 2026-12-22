@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 
+# Per-machine values (ROS_NAMESPACE, ROS_DOMAIN_ID, ROLE) from ../../.env or ~/.bashrc: see machine_env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../machine_env.sh" || exit 1
+echo "${MACHINE_SUMMARY}"
+
 if [ ${#} -lt 1 ]; then
     #echo "Usage: ${0} <docker image> <cmd (optional)>"
     #exit 1
@@ -28,6 +32,7 @@ DOCKER_RUN_CMD=(
     --volume "${PWD}/../nav2_config/:/home/leo/"
     --volume "${PWD}/../rtabmap_db:/root/.ros/"
     --env ROS_NAMESPACE=${ROS_NAMESPACE}
+    --env ROLE=${ROLE}
     --env ROS_DOMAIN_ID=${ROS_DOMAIN_ID}
     --env ROS_LOCALHOST_ONLY=${ROS_LOCALHOST_ONLY}
     "${ENVS}"

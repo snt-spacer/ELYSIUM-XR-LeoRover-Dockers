@@ -10,14 +10,20 @@ multi_topic   = 0    # 0-All LiDARs share the same topic, 1-One LiDAR one topic
 data_src      = 0    # 0-lidar, others-Invalid data src
 publish_freq  = 10.0 # freqency of publish, 5.0, 10.0, 20.0, 50.0, etc.
 output_type   = 0
-frame_id      = 'leo04/livox_frame'
+# Namespace from ROS_NAMESPACE ('lander' or the rover's name), passed in by docker_run.sh
+robot_namespace = os.environ.get('ROS_NAMESPACE', '').strip('/')
+if not robot_namespace:
+    raise RuntimeError('ROS_NAMESPACE is not set: start the container with docker_run.sh')
+frame_id      = f'{robot_namespace}/livox_frame'
 lvx_file_path = '/home/livox/livox_test.lvx'
 cmdline_bd_code = 'livox0000000001'
 
 cur_path = os.path.split(os.path.realpath(__file__))[0] + '/'
 cur_config_path = cur_path + '../config'
 rviz_config_path = os.path.join(cur_config_path, 'display_point_cloud_ROS2.rviz')
-user_config_path = os.path.join(cur_config_path, 'MID360_config.json')
+# entrypoint.sh fills this machine's IPs into the MID360_config.json template and points
+# LIVOX_USER_CONFIG at the result; the template itself is only a fallback.
+user_config_path = os.environ.get('LIVOX_USER_CONFIG') or os.path.join(cur_config_path, 'MID360_config.json')
 ################### user configure parameters for ros2 end #####################
 
 livox_ros2_params = [
@@ -37,7 +43,7 @@ def generate_launch_description():
     livox_driver = Node(
         package='livox_ros_driver2',
         executable='livox_ros_driver2_node',
-        name='livox_lidar_publisher_leo04',
+        name=f'livox_lidar_publisher_{robot_namespace}',
         output='screen',
         parameters=livox_ros2_params
         )

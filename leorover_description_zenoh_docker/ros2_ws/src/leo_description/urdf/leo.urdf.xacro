@@ -3,11 +3,13 @@
        name="leo">
 
   <xacro:arg name="mecanum_wheels" default="false"/>
-  
+  <!-- TF prefix, e.g. "leo08/": state_publisher.launch.xml passes "$(env ROS_NAMESPACE)/" -->
+  <xacro:arg name="link_prefix" default=""/>
+
   <xacro:include filename="$(find leo_description)/urdf/macros.xacro"/>
 
-  <xacro:leo 
+  <xacro:leo
 	  mecanum_wheels="$(arg mecanum_wheels)"
-	  link_prefix="leo04/"/>
+	  link_prefix="$(arg link_prefix)"/>
 
 </robot>
