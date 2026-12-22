@@ -55,3 +55,20 @@ case "${ROLE}" in
     lander|rover) ;;
     *) echo "ROLE='${ROLE}' in ${MACHINE_ENV_FILE}: must be 'lander' or 'rover'." >&2; exit 1 ;;
 esac
+
+# The ELYSIUM-XR containers build_all.sh / run_all.sh handle on this machine, in start order,
+# as <folder>:<container name>.
+machine_containers() {
+    if [ "${ROLE}" = "lander" ]; then
+        echo "zenoh_docker:zenoh_router
+lander_description_zenoh_docker:lander_description_zenoh
+livox_docker_zenoh:mid_360_zenoh
+rtabmap_livox_docker_zenoh:rtabmap_zenoh"
+    else
+        echo "zenoh_docker:zenoh_router
+leorover_description_zenoh_docker:leorover_description_zenoh
+livox_docker_zenoh:mid_360_zenoh
+rtabmap_livox_docker_zenoh:rtabmap_zenoh
+zenoh_to_fastrtps_docker:zenoh_to_fastrtps"
+    fi
+}
