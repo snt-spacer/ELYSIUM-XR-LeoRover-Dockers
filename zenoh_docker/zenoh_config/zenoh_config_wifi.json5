@@ -1,0 +1,67 @@
+// Lander Zenoh router config for the multi-robot WiFi setup (lander + Leo rovers).
+//
+// Derived from zenoh_config.json5 (kept unchanged next to this file). Differences:
+//   1. listen only on loopback + the robot network (192.168.88.92), not on every
+//      interface (eduroam / public IPv6 were exposed before).
+//   2. no so_sndbuf/so_rcvbuf on the listen endpoint: the kernel caps them at 212 KB
+//      (net.core.*mem_max), and a fixed size disables TCP auto-tuning (up to 6 MB).
+//   3. tx queue sizes and congestion_control.block.wait_before_close back to the Zenoh
+//      defaults (2 batches per priority, 5 s): on a shared WiFi, big queues and long waits
+//      let point-cloud fragments delay small real-time messages (/tf, goals) for seconds.
+//   4. congestion_control.drop.max_wait_before_drop_fragments stays at 500 ms, as in
+//      zenoh_config.json5 (the 50 ms default dropped multi-MB VOLATILE clouds in a bench test,
+//      2026-12-15). Same transport settings as the rovers' zenoh_config_wifi_rover.json5.
+// Everything not set here uses the rmw_zenoh 0.2.13 defaults.
+{
+  mode: "router",
+
+  listen: {
+    endpoints: [
+      "tcp/127.0.0.1:7447",     // local ROS nodes (rmw_zenoh connects to tcp/localhost:7447)
+      "tcp/[::1]:7447",
+      "tcp/192.168.88.92:7447"  // robot network (rovers, remote PC)
+    ],
+    timeout_ms: 0,
+    exit_on_failure: true,
+    retry: { period_init_ms: 1000, period_max_ms: 4000, period_increase_factor: 2 }
+  },
+
+  // Lander: also connect to the Zenoh routers of the Leo rovers
+  connect: {
+    endpoints: [
+      "tcp/192.168.88.183:7447",   // leo08
+      "tcp/192.168.88.193:7447",   // leo09
+      "tcp/192.168.88.163:7447"    // leo06
+    ],
+    // Keep retrying in the background (-1 = no timeout) and do NOT exit if a rover is offline
+    timeout_ms: -1,
+    exit_on_failure: false,
+    retry: { period_init_ms: 1000, period_max_ms: 4000, period_increase_factor: 2 }
+  },
+
+  transport: {
+    unicast: {
+      lowlatency: false,
+      qos: { enabled: true },
+      compression: { enabled: false }
+    },
+    link: {
+      tx: {
+        queue: {
+          congestion_control: {
+            block: { wait_before_close: 5000000 },          // 5 s (Zenoh default), was 30 s
+            drop: { max_wait_before_drop_fragments: 500000 } // 500 ms, as in zenoh_config.json5
+          }
+        }
+      },
+      rx: {
+        // Larger receive buffer for big messages (memory only, unchanged from zenoh_config.json5)
+        buffer_size: 16777216,
+        max_message_size: 1073741824
+      }
+    },
+    shared_memory: {
+      enabled: false   // unchanged from zenoh_config.json5 (rmw_zenoh default would be true)
+    }
+  }
+}

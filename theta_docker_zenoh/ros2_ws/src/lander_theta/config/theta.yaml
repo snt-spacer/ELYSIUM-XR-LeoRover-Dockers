@@ -1,0 +1,38 @@
+# RICOH THETA V driver parameters.
+# This file is mounted into the container: edit it and restart the container (docker_stop.sh +
+# docker_run.sh), no image rebuild needed. output_width, publish_rate and jpeg_quality can also be
+# changed live, e.g.:
+#   ros2 param set /lander/theta/theta_camera output_width 960
+# camera_mode, device_index, decoder and image_raw.enable_pub_plugins are only read at startup.
+/**:
+  ros__parameters:
+    # Native H.264 stream from the camera (always 29.97 fps). Only these two exist on the THETA V:
+    #   "2K" = 1920x960, "4K" = 3840x1920 (4K is heavy for CPU decoding on the Orin Nano)
+    camera_mode: "2K"
+
+    # 0 = publish at native resolution. Otherwise downscale to output_width x output_width/2
+    # (equirectangular 2:1), e.g. 1280 -> 1280x640, 960 -> 960x480, 640 -> 640x320.
+    # Must be a multiple of 4.
+    output_width: 1280
+
+    # Published frame rate in Hz (1-30). 0 = full camera rate (~30 Hz).
+    publish_rate: 10
+
+    # JPEG quality (1-100) of the image_raw/compressed topic. Lower = smaller messages.
+    jpeg_quality: 70
+
+    # Index of the THETA if several are connected
+    device_index: 0
+
+    # Automatically switch the camera from still-image mode (USB 05ca:0368) into live mode
+    auto_live_mode: true
+
+    # GStreamer H.264 decoder element (CPU decoder from gstreamer1.0-libav)
+    decoder: "avdec_h264"
+
+    # Restart the driver (respawned by launch) if no frame has been published for this many seconds
+    frame_timeout: 5.0
+
+    # Only advertise the raw and JPEG-compressed topics (no theora / zstd / compressedDepth)
+    image_raw:
+      enable_pub_plugins: ["image_transport/raw", "image_transport/compressed"]

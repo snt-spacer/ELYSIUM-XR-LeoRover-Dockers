@@ -1,0 +1,92 @@
+<?xml version="1.0"?>
+<!--
+  ELYSIUM-XR lander description: sensor frames relative to the floor.
+
+  Frame names in this file have no prefix; robot_state_publisher adds "<ROS_NAMESPACE>/"
+  (frame_prefix in launch/description.launch.py), giving e.g. lander/livox_frame, which matches
+  the frame_id used by the Livox driver and the THETA driver.
+
+  TF tree (all fixed joints, published on /tf_static):
+    base_footprint            floor, directly below the LiDAR
+     ├─ livox_frame           Livox MID-360 point cloud origin, sensor mounted upside down
+     └─ theta_link            RICOH THETA V, upright, above the LiDAR
+-->
+<robot name="lander" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ============================ Measurements ============================ -->
+
+  <!-- Livox MID-360 (upside down, no tilt).
+       Point cloud origin O is 47.0 mm above the sensor's bottom (mounting) face and 13.0 mm below
+       the dome tip (Livox Mid-360 User Manual v1.2, p. 9). Sensor axes: +X away from the M12 cable
+       connector, +Z out through the dome (p. 12). -->
+  <!-- Height of origin O above the floor, calibrated 2026-11-26 by fitting the floor plane in the
+       MID-360 point cloud (~337k floor points, 5.3 mm residual std): 1.538 m.
+       Tape measurement for reference: 1.540 m floor to dome tip + 0.013 m (datasheet) = 1.553 m.
+       Measured tilt vs exactly upside down: 0.24 deg (floor plane), 0.63 deg (IMU): neglected. -->
+  <xacro:property name="livox_height" value="1.538"/>           <!-- m, floor-plane calibration -->
+  <xacro:property name="livox_tape_height" value="${1.540 + 0.013}"/> <!-- m, reference only (unused) -->
+  <xacro:property name="livox_x" value="0.0"/>                  <!-- base_footprint is directly below the LiDAR -->
+  <xacro:property name="livox_y" value="0.0"/>
+  <!-- Upside down: roll = pi. Cable exits to the lander's left (+Y), so the sensor's +X points to
+       the lander's right: yaw = -pi/2. -->
+  <xacro:property name="livox_roll" value="${pi}"/>
+  <xacro:property name="livox_pitch" value="0.0"/>
+  <xacro:property name="livox_yaw" value="${-pi/2}"/>
+
+  <!-- RICOH THETA V (upright, no tilt), directly above the LiDAR.
+       theta_link: x = direction of the centre of the equirectangular image, y = left, z = up.
+       The lenses look to the lander's left/right and the mode button faces the lander's front,
+       Verified: a person standing at the lander's left (LiDAR cable side) appears in the centre of
+       the image, so the image centre looks to the lander's left: yaw = +pi/2. -->
+  <xacro:property name="theta_height" value="1.800"/>           <!-- m, measured: floor to middle of the lenses -->
+  <xacro:property name="theta_x" value="0.0"/>
+  <xacro:property name="theta_y" value="0.0"/>
+  <xacro:property name="theta_yaw" value="${pi/2}"/>            <!-- verified: image centre = lander's left -->
+
+  <!-- ============================ Materials ============================ -->
+  <material name="dark_grey"><color rgba="0.2 0.2 0.2 1.0"/></material>
+  <material name="light_grey"><color rgba="0.8 0.8 0.8 0.6"/></material>
+  <material name="black"><color rgba="0.05 0.05 0.05 1.0"/></material>
+
+  <!-- ============================ Links ============================ -->
+  <link name="base_footprint"/>
+
+  <!-- Simplified visual of the MID-360 in its own sensor frame (z out of the dome):
+       65 x 65 x 39.5 mm body below the origin, dome around the origin. -->
+  <link name="livox_frame">
+    <visual>
+      <origin xyz="0 0 -0.02725" rpy="0 0 0"/>
+      <geometry><box size="0.065 0.065 0.0395"/></geometry>
+      <material name="dark_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.00275" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.03" length="0.0205"/></geometry>
+      <material name="light_grey"/>
+    </visual>
+  </link>
+
+  <!-- Simplified visual of the THETA V body (45.2 W x 130.6 H x 22.9 D mm), lenses near the top. -->
+  <link name="theta_link">
+    <visual>
+      <origin xyz="0 0 -0.043" rpy="0 0 0"/>
+      <geometry><box size="0.0229 0.0452 0.1306"/></geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+
+  <!-- ============================ Joints ============================ -->
+  <joint name="livox_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="livox_frame"/>
+    <origin xyz="${livox_x} ${livox_y} ${livox_height}"
+            rpy="${livox_roll} ${livox_pitch} ${livox_yaw}"/>
+  </joint>
+
+  <joint name="theta_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="theta_link"/>
+    <origin xyz="${theta_x} ${theta_y} ${theta_height}" rpy="0 0 ${theta_yaw}"/>
+  </joint>
+
+</robot>
