@@ -1,0 +1,51 @@
+// Leo rover Zenoh router config for the multi-robot Wi-Fi setup (same file on every rover).
+// Start it with docker/docker_run_wifi_rover.sh, which replaces ROBOT_IP with this rover's own
+// 192.168.88.x address. Do not load this file directly.
+//
+// Differences from zenoh_config.json5 (kept unchanged next to this file):
+//   1. listens only on loopback + the robot network, not on every interface (eduroam).
+//   2. no so_sndbuf/so_rcvbuf: the kernel caps them at 212 KB (net.core.*mem_max), and a fixed
+//      size disables TCP auto-tuning.
+//   3. tx queue sizes and block.wait_before_close back to the Zenoh defaults (2 batches, 5 s).
+//      With 30 s, a Wi-Fi outage froze the rover's TF for ~50 s in a bench test (2026-12-14).
+//   4. drop.max_wait_before_drop_fragments stays at 500 ms, as in zenoh_config.json5
+//      (Zenoh default 50 ms drops multi-MB point clouds on Wi-Fi).
+// No connect block: the lander's router dials the rovers (zenoh_config_wifi.json5 on the lander).
+// Settings not listed here use the Zenoh defaults, not the rmw_zenoh DEFAULT_*_CONFIG files.
+{
+  mode: "router",
+
+  listen: {
+    endpoints: [
+      "tcp/127.0.0.1:7447",   // local ROS nodes (rmw_zenoh connects to tcp/localhost:7447)
+      "tcp/[::1]:7447",
+      "tcp/ROBOT_IP:7447"     // robot network, filled in by docker_run_wifi_rover.sh
+    ],
+    timeout_ms: 0,
+    exit_on_failure: true,
+    retry: { period_init_ms: 1000, period_max_ms: 4000, period_increase_factor: 2 }
+  },
+
+  transport: {
+    unicast: {
+      lowlatency: false,
+      qos: { enabled: true },
+      compression: { enabled: false }
+    },
+    link: {
+      tx: {
+        queue: {
+          congestion_control: {
+            block: { wait_before_close: 5000000 },          // 5 s (Zenoh default), was 30 s
+            drop: { max_wait_before_drop_fragments: 500000 } // 500 ms, as in zenoh_config.json5
+          }
+        }
+      },
+      rx: {
+        buffer_size: 16777216,        // unchanged from zenoh_config.json5
+        max_message_size: 1073741824
+      }
+    },
+    shared_memory: { enabled: false } // unchanged from zenoh_config.json5
+  }
+}
