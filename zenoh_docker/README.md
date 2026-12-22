@@ -32,14 +32,14 @@ bash ./docker_run.sh
 
 ## Usage
 - Inside the repository, there is a file called `docker_build.sh`. When running this script, it will create a Docker image. 
-- There is another script called `docker_run.sh`. When running this script, a Docker container will be started that starts the Realsense Camera.
-- This container will persist reboots and restarts automatically. To stop the container, use The script called `docker_stop.sh`.
+- There is another script called `docker_run.sh`. When running this script, a Docker container will be started that starts the Zenoh router, with the config chosen by `ROLE` (see the main README, Part 2): `zenoh_config/zenoh_config_wifi_rover.json5` on a rover, `zenoh_config/zenoh_config_wifi.json5` on the lander (it also connects to the rovers). `ZENOH_CONFIG` in `.env` selects another file, e.g. the older wired `zenoh_config.json5`.
+- The container is removed when stopped (`--rm`). To stop it, use the script called `docker_stop.sh`.
 
 
 ## Project structure
 This repository contains two main directories, one called `docker` and one called `ros2_ws`. The `docker` directory contains the scripts mentioned above, to build the Docker image and to run, stop and test the Docker container. Additionally, this directory contains the `Dockerfile`, the recipe for the Docker image and the `entrypoint.sh` file. The entrypoint sources ROS 2, changes the communication middleware to `rmw_zenoh_cpp` and starts a `zenoh` router. 
 
-**Note:** For changes in the file `entrypoint.sh`, the Docker image needs to be rebuilt as it is copied into the image and not mounted when running the container.
+**Note:** `docker_run.sh` bypasses the image's `entrypoint.sh` (which hard-codes `zenoh_config.json5`) and starts the router itself, so changing the config or `docker_run.sh` needs no rebuild; only a container restart.
 
 ## Setting ROS environmental variables
 

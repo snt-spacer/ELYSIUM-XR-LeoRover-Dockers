@@ -1,0 +1,16 @@
+# Per-machine settings (template: .env.example)
+.env
+
+# RTAB-Map databases and logs (mounted as /root/.ros)
+rtabmap_livox_docker_zenoh/rtabmap_db/
+
+# colcon output on the host (the containers build into their own workspaces)
+**/ros2_ws/build/
+**/ros2_ws/install/
+**/ros2_ws/log/
+# the rtabmap container mounts nav2_config/ as /home/leo, so its colcon output lands here
+rtabmap_livox_docker_zenoh/nav2_config/ros2_ws/
+
+__pycache__/
+*.bak
+*.bak-*

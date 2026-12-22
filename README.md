@@ -10,7 +10,9 @@ Inside this repo you will find the following docker containers:
 - `leorover_description_zenoh_docker`: contains the Leo Rover URDF description with the inverted mount for the Livox LiDAR (ELYSIUM-XR project configuration) 
 - `realsense_docker_zenoh`: contains the RGB-D Realsense D455 launch and config files to run the camera with ROS 2
 - `zenoh_to_fastrtps_docker`: contains Python relay scripts that publish `cmd_vel` data from Zenoh to Fast DDS over Jazzy in ROS 2 
-- `rtabmap_livox_docker_zenoh`: contains the installation of `rtabmap_ros` with a custom ROS2 workspace that launches RTAB-Map for the Livox MID 360 LiDAR. 
+- `rtabmap_livox_docker_zenoh`: contains the installation of `rtabmap_ros` with a custom ROS2 workspace that launches RTAB-Map for the Livox MID 360 LiDAR (multi-robot mapping + namespaced Nav2 on a rover, lander mapping on the lander). 
+- `lander_description_zenoh_docker` (lander only): the lander's URDF description and static TFs
+- `theta_docker_zenoh` (lander only): the lander's 360-degree Theta camera
 
 ## Pre-requisites
 
@@ -49,10 +51,10 @@ git clone https://github.com/snt-spacer/ELYSIUM-XR-LeoRover-Dockers.git
 Add the two lines at the end: 
 
 ```bash
-export ROS_DOMAIN_ID=X
-export ROS_NAMESPACE=""
+export ROS_DOMAIN_ID=10
+export ROS_NAMESPACE="leo0X"
 ```
-Where `X` is the Leo Rover number and the namespace is `leo0X` (same choice as the domain id for `X`). For example, if you Leo rover is labeled as `Leo-06`, then `ROS_DOMAIN_ID=6` and `ROS_NAMESPACE="leo06"`.
+The namespace is the rover's name: `Leo-06` → `ROS_NAMESPACE="leo06"`; on the lander it is `lander`. All machines of the multi-robot setup (rovers, lander, remote PC) use the same `ROS_DOMAIN_ID` (10).
 
 4. Navigate to each docker container and build them (see README.md for each docker container)
 
@@ -88,63 +90,42 @@ Then make sure you switch your power mode to 20W with all 6 cores enabled by run
 sudo nvpmodel -m 8
 ```
 
-## Part 2: Configuring the Dockers for your Leo Rover
+## Part 2: Per-machine settings (`.env`)
 
-Once you have built all the Docker containers, we now need to configure certain files to make the containers run for the specific Leo rover you are using. Since each Leo rover is identified with `Leo-0X`, where `X` is the ID of the rover, we need to proceed as follows.
+All tracked files are the same on every rover and on the lander; nothing is edited by hand per machine. Each container's `docker_run.sh` gets the machine's values through `machine_env.sh` (repo root), from a `.env` file next to it if set there, otherwise from `~/.bashrc`, and prints the values it uses and where each came from:
 
-### Update Robot Description with your Leo Rover namespace
+| Value | From | Used for |
+|---|---|---|
+| `ROS_NAMESPACE` | `.env`, else `~/.bashrc` (required) | topic namespace, TF prefix (`leo08/base_footprint`), Livox `frame_id`, Nav2, `cmd_vel` relay |
+| `ROS_DOMAIN_ID` | `.env`, else `~/.bashrc` (required) | passed to every container |
+| `ROLE` | `.env`, else `lander` if the namespace is `lander`, otherwise `rover` | RTAB-Map launch (lander vs multi-robot + Nav2), Zenoh router config |
+| `LIDAR_IP` | `.env` (required for `livox_docker_zenoh`) | the Mid-360's address on the 192.168.1.x LiDAR network |
+| `LIVOX_HOST_IP` | `.env`, else this machine's 192.168.1.x address | the Jetson's address on the LiDAR network |
+| `ZENOH_CONFIG` | `.env`, else `zenoh_config_wifi_rover.json5` (rover) / `zenoh_config_wifi.json5` (lander) | router config in `zenoh_docker/zenoh_config/` |
 
-1. Navigate to:
-
-```bash
-cd ELYSIUM-XR-LeoRover-Dockers/leorover_description_zenoh_docker/ros2_ws/src/leo_description/urdf
-vim leo.urdf.xacro
-```
-
-And
-
-```bash
-cd ELYSIUM-XR-LeoRover-Dockers/leorover_description_zenoh_docker/ros2_ws/src/leo_description/launch
-vim state_publisher.launch.xml 
-```
-
-2. Edit these two files by changing `leo04` to `leoX`, where `X` is your Leo Rover number
-
-### Change Livox Configuration to match the LiDAR and Jetson used
- 
-1. Change Livox MID 360 configuration (see `livox_docker_zenoh` README for more details).
+Create `.env` once per machine from the template (it is git-ignored):
 
 ```bash
-cd /home/spacer/LeoRover-Docker-Containers/ELYSIUM-XR-LeoRover-Dockers/livox_docker_zenoh/ros2_ws/src/livox_ros_driver2/
-vim MID360_config.json
+cd ELYSIUM-XR-LeoRover-Dockers
+cp .env.example .env
+vim .env        # set LIDAR_IP for this machine's Mid-360
 ```
 
-Change `MID360_config.json` to point to the LiDAR IP address on `192.168.1.XXX`, where `XXX` is the LiDAR IP. You also need to change the `HOST_IP` to point to the IP-address of the Jetson on the same subnet (Usually it will be `192.168.1.X`, where `X` is the Leo rover ID).
+`MID360_config.json` is a template (`@LIDAR_IP@`, `@HOST_IP@`): the Livox entrypoint writes the filled-in copy to `/tmp/MID360_config.json` inside the container at start-up.
 
+Changing `.env` takes effect at the next `docker_run.sh` (no rebuild). Changing an `entrypoint.sh` needs a rebuild of that image (`docker_build.sh`), because it is copied into the image; launch files, configs and `ros2_ws/src` are mounted and only need a container restart.
 
-2. Change launch file for MID360
+### Updating with git
+
+Machines only pull; changes are made and committed from a development PC (or committed on a robot and pushed right away), never left as local edits:
 
 ```bash
-cd /home/spacer/LeoRover-Docker-Containers/ELYSIUM-XR-LeoRover-Dockers/livox_docker_zenoh/ros2_ws/src/livox_ros_driver2/launchROS2/
-vim MID360_launch.py
+cd ELYSIUM-XR-LeoRover-Dockers
+git status            # must show no modified files (.env is ignored)
+git pull --ff-only
 ```
 
-Change `frame_id` to the one for your Leo Rover (for example if using `Leo08` -> `leo08/livox_frame`)
-
-
-### Change Zenoh to Fast DDS cmd_vel topic
-
-1. Go to `ELYSIUM-XR-LeoRover-Dockers/zenoh_to_fastrtps_docker/docker` 
-
-```bash
-cd ELYSIUM-XR-LeoRover-Dockers/zenoh_to_fastrtps_docker/docker
-```
-
-2. Open the `entrypoint.sh` file and change the parameter `--topic` to the `cmd_vel` topic corresponding to you robot
-
-```bash
-vim entrypoint.sh
-```
+Then rebuild the images whose `entrypoint.sh` or `Dockerfile` changed and restart the containers.
 
 ## Part 3: Working with the Leo rover
 
@@ -152,7 +133,7 @@ You may directly skip to this section if Parts 1 and 2 have already been complet
 
 ### Start the Leo rover Docker containers
 
-Now that the docker containers have been built and configured accordingly, you can start them one by one. 
+Now that the docker containers have been built and configured accordingly, you can start them one by one, in this order: `zenoh_docker` (the router) first, then `leorover_description_zenoh_docker` (`lander_description_zenoh_docker` on the lander), `livox_docker_zenoh`, `rtabmap_livox_docker_zenoh`, `zenoh_to_fastrtps_docker` (rovers), and the `multi_robot_fusion` container last.
 
 Navigate into the `/docker` sub-directory of each container and start them by executing the `docker_run.sh` script.
 
@@ -181,7 +162,7 @@ export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 
 export ZENOH_CONFIG_OVERRIDE='connect/endpoints=["tcp/192.168.88.XXX:7447"]'
 
-export ROS_DOMAIN_ID=X
+export ROS_DOMAIN_ID=10
 
 ros2 run rmw_zenoh_cpp rmw_zenohd
 ```
@@ -192,7 +173,7 @@ Then in terminal 2:
 
 export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 
-export ROS_DOMAIN_ID=X
+export ROS_DOMAIN_ID=10
 ```
 
 For any ROS 2 command that you want to run henceforth, you will need to set the `RMW_IMPLEMENTATION` and `ROS_DOMAIN_ID`, each time. 
